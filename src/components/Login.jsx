@@ -53,7 +53,7 @@ export default function Login() {
       
       setTimeout(() => {
         if (profile.is_admin) {
-          navigate('/admin')
+          navigate('/role-selection')  // ← Updated: goes to role selection
         } else {
           navigate('/dashboard')
         }
