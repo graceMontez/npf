@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Login from './Login'
+import InstallButton from './InstallButton'  // ← Add this import
 
 function SplashScreen({ onNext }) {
   return (
@@ -59,6 +60,11 @@ export default function Home() {
         </div>
 
         <Login />
+
+        {/* Install Button - Appears only on supported browsers */}
+        <div className="mt-4">
+          <InstallButton />
+        </div>
 
         <div className="mt-6 text-center">
           <p className="text-xs text-gray-400">Faith • Fellowship • Prayer</p>

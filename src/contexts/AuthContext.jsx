@@ -68,6 +68,7 @@ export function AuthProvider({ children }) {
     profile,
     loading,
     signOut,
+    refreshProfile: () => user && fetchProfile(user.id),
     isAdmin: profile?.is_admin || false,
     isApproved: profile?.is_approved || false,
   }

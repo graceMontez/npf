@@ -4,6 +4,8 @@ import ProtectedRoute from './components/ProtectedRoute'
 import Home from './components/Home'
 import SignUp from './components/SignUp'
 import MemberDashboard from './components/Member/MemberDashboard'
+import EditProfile from './components/Member/EditProfile'
+import AttendanceHistory from './components/Member/AttendanceHistory'
 import AdminDashboard from './components/Admin/AdminDashboard'
 import RoleSelection from './components/RoleSelection'
 import AttendanceSessionManager from './components/Admin/AttendanceSessionManager'
@@ -27,6 +29,18 @@ function App() {
           <Route path="/dashboard" element={
             <ProtectedRoute requireApproved={true}>
               <MemberDashboard />
+            </ProtectedRoute>
+          } />
+
+          <Route path="/profile/edit" element={
+            <ProtectedRoute requireApproved={true}>
+              <EditProfile />
+            </ProtectedRoute>
+          } />
+
+          <Route path="/attendance-history" element={
+            <ProtectedRoute requireApproved={true}>
+              <AttendanceHistory />
             </ProtectedRoute>
           } />
           

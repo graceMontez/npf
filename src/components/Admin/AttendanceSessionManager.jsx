@@ -8,12 +8,15 @@ export default function AttendanceSessionManager() {
   const [activeSession, setActiveSession] = useState(null)
   const [showNewSession, setShowNewSession] = useState(false)
   const [sessionName, setSessionName] = useState('')
+  const [selectedMeetingId, setSelectedMeetingId] = useState('')
+  const [meetings, setMeetings] = useState([])
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
 
   useEffect(() => {
     fetchSessions()
     checkActiveSession()
+    fetchMeetings()
   }, [])
 
   const fetchSessions = async () => {
@@ -34,9 +37,36 @@ export default function AttendanceSessionManager() {
     setActiveSession(data)
   }
 
+  const fetchMeetings = async () => {
+    try {
+      const { data: semesterData } = await supabase
+        .from('semesters')
+        .select('id')
+        .eq('is_active', true)
+        .maybeSingle()
+
+      if (semesterData) {
+        const { data, error } = await supabase
+          .from('weekly_meetings')
+          .select('id, meeting_week, meeting_date, topic')
+          .eq('semester_id', semesterData.id)
+          .order('meeting_week', { ascending: true })
+
+        if (!error) setMeetings(data || [])
+      }
+    } catch (error) {
+      console.error('Error fetching meetings:', error)
+    }
+  }
+
   const launchSession = async () => {
     if (!sessionName.trim()) {
       setMessage('⚠️ Please enter a session name')
+      return
+    }
+
+    if (!selectedMeetingId) {
+      setMessage('⚠️ Please select a weekly meeting')
       return
     }
 
@@ -47,13 +77,15 @@ export default function AttendanceSessionManager() {
 
     setLoading(true)
     try {
+      // CRITICAL FIX: Save meeting_id when launching session
       const { data, error } = await supabase
         .from('attendance_sessions')
         .insert([{
           session_name: sessionName,
           session_date: new Date().toISOString().split('T')[0],
           status: 'active',
-          created_by: profile.id
+          created_by: profile.id,
+          meeting_id: selectedMeetingId,  // ← This MUST be saved
         }])
         .select()
         .single()
@@ -62,6 +94,7 @@ export default function AttendanceSessionManager() {
 
       setActiveSession(data)
       setSessionName('')
+      setSelectedMeetingId('')
       setShowNewSession(false)
       setMessage(`✅ Session "${sessionName}" launched!`)
       fetchSessions()
@@ -114,6 +147,12 @@ export default function AttendanceSessionManager() {
             <div>
               <p className="font-semibold text-green-800">🟢 Active Session</p>
               <p className="text-sm text-green-700">{activeSession.session_name}</p>
+              {activeSession.meeting_id && (
+                <p className="text-xs text-green-600">✅ Linked to a weekly meeting</p>
+              )}
+              {!activeSession.meeting_id && (
+                <p className="text-xs text-yellow-600">⚠️ NOT linked to a weekly meeting</p>
+              )}
               <p className="text-xs text-green-600">
                 Started: {new Date(activeSession.created_at).toLocaleString()}
               </p>
@@ -142,19 +181,60 @@ export default function AttendanceSessionManager() {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6">
             <h3 className="text-xl font-bold text-gray-800 mb-4">Launch New Session</h3>
-            <input
-              type="text"
-              value={sessionName}
-              onChange={(e) => setSessionName(e.target.value)}
-              placeholder="e.g., Sunday Service - Week 3"
-              className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#008200] focus:border-transparent outline-none mb-4"
-              autoFocus
-              onKeyDown={(e) => e.key === 'Enter' && launchSession()}
-            />
-            <div className="flex gap-3">
+            
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Session Name *
+                </label>
+                <input
+                  type="text"
+                  value={sessionName}
+                  onChange={(e) => setSessionName(e.target.value)}
+                  placeholder="e.g., Sunday Service - Week 3"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#008200] focus:border-transparent outline-none"
+                  autoFocus
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Select Weekly Meeting *
+                </label>
+                {meetings.length === 0 ? (
+                  <div className="text-sm text-yellow-600 bg-yellow-50 p-3 rounded-lg">
+                    ⚠️ No weekly meetings found. 
+                    <br />
+                    <span className="text-xs">Please create a semester and add weekly meetings first in the 📚 Semesters tab.</span>
+                  </div>
+                ) : (
+                  <select
+                    value={selectedMeetingId}
+                    onChange={(e) => setSelectedMeetingId(e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-[#008200] focus:border-transparent outline-none"
+                    required
+                  >
+                    <option value="">Select a weekly meeting...</option>
+                    {meetings.map((meeting) => (
+                      <option key={meeting.id} value={meeting.id}>
+                        Week {meeting.meeting_week} — {new Date(meeting.meeting_date).toLocaleDateString()}
+                        {meeting.topic ? ` (${meeting.topic})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                {meetings.length > 0 && (
+                  <p className="text-xs text-gray-400 mt-1">
+                    💡 The meeting you select will be linked to this attendance session.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex gap-3 mt-6">
               <button
                 onClick={launchSession}
-                disabled={loading}
+                disabled={loading || meetings.length === 0}
                 className="flex-1 px-4 py-2 bg-[#008200] text-white rounded-xl hover:bg-[#006400] transition-all disabled:opacity-50"
               >
                 {loading ? 'Launching...' : 'Launch Session'}
@@ -190,6 +270,7 @@ export default function AttendanceSessionManager() {
                   <p className="text-xs text-gray-500">
                     {new Date(session.created_at).toLocaleDateString()} • 
                     {session.status === 'active' ? '🟢 Active' : '🔒 Closed'}
+                    {session.meeting_id ? ' ✅ Linked' : ' ⚠️ Not linked'}
                   </p>
                 </div>
                 <button
